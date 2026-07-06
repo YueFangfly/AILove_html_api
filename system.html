@@ -1,0 +1,530 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>器官对话生成器</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: -apple-system, 'Segoe UI', 'Noto Sans SC', sans-serif;
+    background: #0d0a0d;
+    color: #d0c0c8;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 20px;
+  }
+  .container {
+    max-width: 720px;
+    width: 100%;
+  }
+  h1 {
+    font-size: 20px;
+    color: #d4708a;
+    text-align: center;
+    margin-bottom: 20px;
+    letter-spacing: 3px;
+    font-weight: normal;
+  }
+  .config-panel {
+    background: #1a1119;
+    border: 1px solid #2a1a25;
+    border-radius: 12px;
+    padding: 20px;
+    margin-bottom: 20px;
+  }
+  .config-panel label {
+    display: block;
+    font-size: 12px;
+    color: #9a7a88;
+    margin-bottom: 6px;
+    letter-spacing: 1px;
+  }
+  .config-panel input, .config-panel select, .config-panel textarea {
+    width: 100%;
+    background: #0d080d;
+    border: 1px solid #2a1a25;
+    border-radius: 8px;
+    padding: 10px 14px;
+    color: #d0c0c8;
+    font-size: 14px;
+    font-family: inherit;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  .config-panel input:focus, .config-panel select:focus, .config-panel textarea:focus {
+    border-color: #d4708a;
+  }
+  .config-panel textarea {
+    min-height: 100px;
+    resize: vertical;
+  }
+  .config-panel .field {
+    margin-bottom: 14px;
+  }
+  .config-panel .field:last-child {
+    margin-bottom: 0;
+  }
+  .config-panel select {
+    cursor: pointer;
+    appearance: none;
+    -webkit-appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%23d4708a' stroke-width='1.5' fill='none'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 12px center;
+    padding-right: 36px;
+  }
+  .config-panel select option {
+    background: #1a1119;
+    color: #d0c0c8;
+  }
+  .btn-generate {
+    width: 100%;
+    padding: 12px;
+    background: linear-gradient(135deg, #8b2252, #6b1a40);
+    border: none;
+    border-radius: 8px;
+    color: #ffe0f0;
+    font-size: 15px;
+    font-weight: bold;
+    letter-spacing: 2px;
+    cursor: pointer;
+    transition: opacity 0.2s, transform 0.1s;
+    margin-top: 4px;
+  }
+  .btn-generate:hover {
+    opacity: 0.9;
+  }
+  .btn-generate:active {
+    transform: scale(0.98);
+  }
+  .btn-generate:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+    transform: none;
+  }
+  .status-bar {
+    text-align: center;
+    font-size: 12px;
+    color: #6a4a58;
+    margin-top: 10px;
+    min-height: 20px;
+  }
+  .status-bar.error {
+    color: #e06060;
+  }
+  .status-bar.success {
+    color: #80b080;
+  }
+  .result-area {
+    display: none;
+    margin-top: 20px;
+  }
+  .result-area.show {
+    display: block;
+  }
+  .result-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 10px;
+  }
+  .result-header span {
+    font-size: 12px;
+    color: #6a4a58;
+  }
+  .btn-copy {
+    background: none;
+    border: 1px solid #2a1a25;
+    border-radius: 6px;
+    padding: 4px 12px;
+    color: #9a7a88;
+    font-size: 11px;
+    cursor: pointer;
+    transition: border-color 0.2s, color 0.2s;
+  }
+  .btn-copy:hover {
+    border-color: #d4708a;
+    color: #d4708a;
+  }
+  .btn-copy.copied {
+    border-color: #80b080;
+    color: #80b080;
+  }
+  .loading-dots::after {
+    content: '';
+    animation: dots 1.5s infinite;
+  }
+  @keyframes dots {
+    0% { content: ''; }
+    25% { content: '.'; }
+    50% { content: '..'; }
+    75% { content: '...'; }
+  }
+  /* 深色滚动条 */
+  ::-webkit-scrollbar {
+    width: 6px;
+  }
+  ::-webkit-scrollbar-track {
+    background: #0d080d;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: #2a1a25;
+    border-radius: 3px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: #3a2a35;
+  }
+  /* 提示文字 */
+  .hint {
+    font-size: 11px;
+    color: #5a4050;
+    margin-top: 4px;
+    line-height: 1.5;
+  }
+  .hint em {
+    color: #d4708a;
+    font-style: normal;
+  }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <h1>✦ 器官对话生成器 ✦</h1>
+
+  <div class="config-panel">
+    <div class="field">
+      <label>🔑 API Key（DeepSeek）</label>
+      <input type="password" id="apiKey" placeholder="sk-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" autocomplete="off">
+    </div>
+
+    <div class="field">
+      <label>🤖 模型</label>
+      <select id="model">
+        <option value="deepseek-chat">deepseek-chat</option>
+        <option value="deepseek-reasoner">deepseek-reasoner</option>
+      </select>
+    </div>
+
+    <div class="field">
+      <label>📝 剧情描述 / 场景设定</label>
+      <textarea id="scenario" placeholder="例如：他把她按在落地窗前，手指探进她腿间，从后面插入。她穿着他的衬衫，里面什么都没穿。窗外是城市夜景。&#10;&#10;或者写更具体的：&#10;性行为类型：指交→插入&#10;他的器官：手指→大鸡巴&#10;她的器官：小骚穴&#10;特殊设定：他弯手指抠G点，她特别敏感，一碰就软。">指交→插入。他把她按在落地窗前，手指先探进去抠弄，然后换成鸡巴从后面插入。她穿着他的白衬衫，里面什么都没穿。窗外是城市夜景。她特别敏感，一碰就出水。</textarea>
+      <div class="hint">描述越详细，生成的对话越贴合。可以指定：性行为类型、器官名称、特殊动作、场景氛围。</div>
+    </div>
+
+    <button class="btn-generate" id="generateBtn" onclick="generate()">✦ 生成器官对话 ✦</button>
+    <div class="status-bar" id="statusBar"></div>
+  </div>
+
+  <div class="result-area" id="resultArea">
+    <div class="result-header">
+      <span>⬇ 生成结果</span>
+      <button class="btn-copy" id="copyBtn" onclick="copyHTML()">复制 HTML</button>
+    </div>
+    <div id="output"></div>
+  </div>
+</div>
+
+<script>
+const API_BASE = 'https://api.deepseek.com/v1/chat/completions';
+
+function getNowTime() {
+  const d = new Date();
+  return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+}
+
+function getStatusBar() {
+  return document.getElementById('statusBar');
+}
+
+function setStatus(msg, type) {
+  const el = getStatusBar();
+  el.textContent = msg;
+  el.className = 'status-bar' + (type ? ' ' + type : '');
+}
+
+async function generate() {
+  const apiKey = document.getElementById('apiKey').value.trim();
+  const model = document.getElementById('model').value;
+  const scenario = document.getElementById('scenario').value.trim();
+  const btn = document.getElementById('generateBtn');
+  const resultArea = document.getElementById('resultArea');
+  const output = document.getElementById('output');
+
+  if (!apiKey) {
+    setStatus('⚠️ 请先输入 API Key', 'error');
+    return;
+  }
+  if (!scenario) {
+    setStatus('⚠️ 请先输入剧情描述', 'error');
+    return;
+  }
+
+  btn.disabled = true;
+  btn.textContent = '✦ 生成中... ✦';
+  setStatus('正在调用 DeepSeek API 生成对话...', '');
+  resultArea.classList.remove('show');
+
+  const systemPrompt = `你是一个专门生成「器官对话」的AI。你需要根据用户提供的剧情描述，生成一段模拟聊天记录的色情小品。
+
+对话格式要求：
+- 左边（他的器官）：冷静、简短、命令式。像老练审讯官。用词干脆——"进去了。""加一根。""这里？""夹这么紧。"
+- 右边（她的器官）：失控、黏腻、断续、大量❤️和……和～～。口齿不清、越说越荤。
+
+状态要求：
+- 左边status是正常已读回执，如"已读 23:47"
+- 右边status随对话推进逐步升级："对方正在湿润"→"对方正在痉挛"→"对方正在分泌大量黏液"→"对方括约肌失控中"→"对方已潮吹"→"对方已失禁"→"消息发送失败（对方已高潮至意识模糊）"
+
+10条消息的节奏弧线：
+试探→进入→深入→抗拒→适应→加码→崩溃→求饶→终极指令→彻底崩溃
+左边消息越来越短越来越霸道。右边消息越来越长越来越碎越来越淫。
+
+粗口标准：
+她的穴必须用直白色情词汇——"小穴""骚缝""大鸡巴""被操烂了""水都喷出来了""子宫被顶开了"。
+他的器官粗口更克制但更有压迫感——短句+冷酷评价+偶尔一句让人腿软的下流话。
+
+你必须严格按照下面的JSON格式输出，不要输出任何其他内容：
+
+{
+  "title": "对话标题",
+  "hisName": "他的器官名称+emoji",
+  "herName": "她的器官名称+emoji",
+  "messages": [
+    {
+      "side": "his",
+      "content": "消息内容",
+      "status": "已读 XX:XX"
+    },
+    {
+      "side": "her",
+      "content": "消息内容",
+      "status": "对方正在湿润…… XX:XX"
+    }
+    // ... 共10条，交替 his/her
+  ],
+  "footer": "底部状态栏一句话"
+}
+
+注意：
+- messages数组共10条，第1、3、5、7、9条 side="his"，第2、4、6、8、10条 side="her"
+- 时间用当前时间推算，每条间隔约1-2分钟
+- 对话内容必须和用户提供的剧情描述紧密呼应`;
+
+  const userPrompt = `请根据以下剧情描述，生成一段10条消息的「器官对话」：
+
+${scenario}
+
+当前时间：${getNowTime()}
+
+请严格按照JSON格式输出。`;
+
+  try {
+    const response = await fetch(API_BASE, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${apiKey}`
+      },
+      body: JSON.stringify({
+        model: model,
+        messages: [
+          { role: 'system', content: systemPrompt },
+          { role: 'user', content: userPrompt }
+        ],
+        temperature: 0.9,
+        max_tokens: 4096
+      })
+    });
+
+    if (!response.ok) {
+      let errMsg = `API 请求失败 (${response.status})`;
+      try {
+        const errData = await response.json();
+        errMsg += ': ' + (errData.error?.message || JSON.stringify(errData));
+      } catch(e) {}
+      throw new Error(errMsg);
+    }
+
+    const data = await response.json();
+    const content = data.choices?.[0]?.message?.content;
+    if (!content) throw new Error('API 返回内容为空');
+
+    // 尝试提取 JSON
+    let jsonStr = content;
+    // 如果被 markdown 代码块包裹
+    const jsonMatch = content.match(/```(?:json)?\s*([\s\S]*?)```/);
+    if (jsonMatch) {
+      jsonStr = jsonMatch[1].trim();
+    }
+
+    let parsed;
+    try {
+      parsed = JSON.parse(jsonStr);
+    } catch(e) {
+      // 尝试找第一个 { 和最后一个 }
+      const start = jsonStr.indexOf('{');
+      const end = jsonStr.lastIndexOf('}');
+      if (start !== -1 && end !== -1) {
+        try {
+          parsed = JSON.parse(jsonStr.substring(start, end + 1));
+        } catch(e2) {
+          throw new Error('无法解析 AI 返回的 JSON，请重试。原始返回：\n' + content.substring(0, 500));
+        }
+      } else {
+        throw new Error('无法解析 AI 返回的 JSON，请重试。原始返回：\n' + content.substring(0, 500));
+      }
+    }
+
+    renderDialogue(parsed);
+    resultArea.classList.add('show');
+    setStatus('✅ 生成成功！', 'success');
+
+  } catch (err) {
+    setStatus('❌ ' + err.message, 'error');
+    console.error(err);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '✦ 生成器官对话 ✦';
+  }
+}
+
+function renderDialogue(data) {
+  const now = new Date();
+  const baseMinutes = now.getHours() * 60 + now.getMinutes();
+
+  const title = data.title || '器官对话';
+  const hisName = data.hisName || '🍆 大鸡巴';
+  const herName = data.herName || '🌸 小骚穴';
+  const messages = data.messages || [];
+  const footer = data.footer || '对话结束';
+
+  // 生成时间
+  function timeStr(offsetMin) {
+    const total = baseMinutes + offsetMin;
+    const h = String(Math.floor(total / 60) % 24).padStart(2, '0');
+    const m = String(total % 60).padStart(2, '0');
+    return h + ':' + m;
+  }
+
+  let html = `<div style="font-family: -apple-system, 'Segoe UI', 'Noto Sans SC', sans-serif; background: #1a1119; border: 1px solid #2a1a25; padding: 0; margin: 14px 0; overflow: hidden; border-radius: 0;">
+
+<div style="padding: 10px 16px; background: #140e14; border-bottom: 1px solid #2a1a25; display: flex; justify-content: space-between; align-items: center;">
+<div style="display: flex; align-items: center; gap: 8px;">
+<span style="font-size: 13px;">💬</span>
+<span style="font-size: 11px; color: #d4708a; letter-spacing: 2px; font-weight: bold;">${escapeHtml(title)}</span>
+</div>
+<span style="font-size: 10px; color: #4a3540;">${timeStr(0)}</span>
+</div>
+
+<div style="padding: 14px 16px; display: flex; flex-direction: column; gap: 10px;">`;
+
+  messages.forEach((msg, idx) => {
+    const offset = idx + 1;
+    const t = timeStr(offset);
+    const isHis = msg.side === 'his';
+    const content = msg.content || '';
+    const status = msg.status || (isHis ? `已读 ${t}` : `对方正在输入…… ${t}`);
+
+    if (isHis) {
+      // 他的消息 - 左边
+      const showName = idx === 0;
+      html += `
+<div style="display: flex; justify-content: flex-start;">
+<div style="max-width: 78%; display: flex; flex-direction: column; align-items: flex-start;">
+${showName ? `<div style="font-size: 9px; color: #7a6070; margin-bottom: 3px; letter-spacing: 1px;">${escapeHtml(hisName)}</div>` : ''}
+<div style="background: #2a2030; border-radius: 2px 12px 12px 12px; padding: 10px 14px; font-size: 13px; color: #c8b8c0; line-height: 1.7;">${escapeHtml(content)}</div>
+<div style="font-size: 9px; color: #4a3a45; margin-top: 3px;">${escapeHtml(status)}</div>
+</div>
+</div>`;
+    } else {
+      // 她的消息 - 右边
+      const showName = idx === 1;
+      // 根据进度调整背景色
+      let bgFrom = '#8b2252', bgTo = '#6b1a40';
+      let textColor = '#f0d0dd';
+      let statusColor = '#6a4a58';
+      let statusStyle = '';
+      if (idx >= 4 && idx <= 6) {
+        bgFrom = '#a02a60'; bgTo = '#7a1a4a';
+        textColor = '#ffd0e8';
+        statusColor = '#d4708a';
+        statusStyle = 'font-style: italic;';
+      } else if (idx >= 8) {
+        bgFrom = '#b8305a'; bgTo = '#8b1a48';
+        textColor = '#ffe0f0';
+        statusColor = '#e06080';
+        statusStyle = 'font-weight: bold;';
+      }
+      html += `
+<div style="display: flex; justify-content: flex-end;">
+<div style="max-width: 78%; display: flex; flex-direction: column; align-items: flex-end;">
+${showName ? `<div style="font-size: 9px; color: #d4708a; margin-bottom: 3px; letter-spacing: 1px;">${escapeHtml(herName)}</div>` : ''}
+<div style="background: linear-gradient(135deg, ${bgFrom}, ${bgTo}); border-radius: 12px 2px 12px 12px; padding: 10px 14px; font-size: 13px; color: ${textColor}; line-height: 1.7;">${escapeHtml(content)}</div>
+<div style="font-size: 9px; color: ${statusColor}; margin-top: 3px; ${statusStyle}">${escapeHtml(status)}</div>
+</div>
+</div>`;
+    }
+  });
+
+  html += `
+</div>
+
+<div style="padding: 8px 16px 12px 16px; border-top: 1px solid #2a1a25; background: #120c12; text-align: center;">
+<div style="font-size: 10px; color: #5a4050; font-style: italic;">${escapeHtml(footer)}</div>
+</div>
+
+</div>`;
+
+  document.getElementById('output').innerHTML = html;
+}
+
+function escapeHtml(str) {
+  if (!str) return '';
+  return str
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#039;');
+}
+
+function copyHTML() {
+  const output = document.getElementById('output');
+  const html = output.innerHTML;
+  if (!html) return;
+
+  // 获取渲染后的完整 HTML（包括外层容器）
+  const outerHtml = output.querySelector('div')?.outerHTML || html;
+
+  navigator.clipboard.writeText(outerHtml).then(() => {
+    const btn = document.getElementById('copyBtn');
+    btn.textContent = '✅ 已复制';
+    btn.classList.add('copied');
+    setTimeout(() => {
+      btn.textContent = '复制 HTML';
+      btn.classList.remove('copied');
+    }, 2000);
+  }).catch(() => {
+    // fallback
+    const textarea = document.createElement('textarea');
+    textarea.value = outerHtml;
+    document.body.appendChild(textarea);
+    textarea.select();
+    document.execCommand('copy');
+    document.body.removeChild(textarea);
+    const btn = document.getElementById('copyBtn');
+    btn.textContent = '✅ 已复制';
+    btn.classList.add('copied');
+    setTimeout(() => {
+      btn.textContent = '复制 HTML';
+      btn.classList.remove('copied');
+    }, 2000);
+  });
+}
+</script>
+
+</body>
+</html>
